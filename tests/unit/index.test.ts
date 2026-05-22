@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { stock, fund, configure, VERSION } from "../../src/index.js";
+import { stock, fund, bond, configure, VERSION } from "../../src/index.js";
 
 describe("akts public API", () => {
   it("exports VERSION", () => {
@@ -17,6 +17,12 @@ describe("akts public API", () => {
     expect(typeof fund.getList).toBe("function");
     expect(typeof fund.getInfo).toBe("function");
     expect(typeof fund.getHoldings).toBe("function");
+  });
+
+  it("exports bond namespace with getConvertibleList, getYieldCurve, getTreasuryRate", () => {
+    expect(typeof bond.getConvertibleList).toBe("function");
+    expect(typeof bond.getYieldCurve).toBe("function");
+    expect(typeof bond.getTreasuryRate).toBe("function");
   });
 
   it("exports configure function", () => {
