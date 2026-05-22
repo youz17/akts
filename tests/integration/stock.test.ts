@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { stock } from "../../src/domains/stock/index.js";
+import { configure, resetConfig } from "../../src/core/config.js";
 
 import klineFixture from "./fixtures/eastmoney-kline.json";
 import clistFixture from "./fixtures/eastmoney-clist-page1.json";
@@ -8,6 +9,7 @@ describe("stock domain (integration)", () => {
   let mockFetch: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    resetConfig();
     mockFetch = vi.fn();
     vi.stubGlobal("fetch", mockFetch);
   });
@@ -90,6 +92,53 @@ describe("stock domain (integration)", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.code).toBe("SOURCE_UNAVAILABLE");
+    }
+  });
+
+  it("stock.getQuote falls back to sina when eastmoney fails", async () => {
+    configure({ retries: 0 });
+
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      statusText: "Server Error",
+    });
+
+    const sinaResponse =
+      'var hq_str_sz000001="平安银行,10.75,10.72,10.85,10.90,10.70,10.84,10.85,12345678,134000000.00,extra";';
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      text: () => Promise.resolve(sinaResponse),
+    });
+
+    const result = await stock.getQuote({
+      symbols: ["000001"],
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0].name).toBe("平安银行");
+    }
+  });
+
+  it("stock.getQuote with source='sina' uses sina directly", async () => {
+    const sinaResponse =
+      'var hq_str_sz000001="平安银行,10.75,10.72,10.85,10.90,10.70,10.84,10.85,12345678,134000000.00,extra";';
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      text: () => Promise.resolve(sinaResponse),
+    });
+
+    const result = await stock.getQuote({
+      symbols: ["000001"],
+      source: "sina",
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0].symbol).toBe("000001");
     }
   });
 });
